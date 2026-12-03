@@ -8,9 +8,10 @@ import re
 import shutil
 import sys
 import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 
@@ -22,6 +23,11 @@ DEFAULT_ASSETS_DIR = ROOT / "assets"
 DATA_URL = (
     "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml"
     "?data=daily_treasury_yield_curve&field_tdr_date_value={year}"
+)
+CSV_DATA_URL = (
+    "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
+    "daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve"
+    "&field_tdr_date_value={year}&page&_format=csv"
 )
 PCE_SERIES = "PCEPI"
 PCE_DATA_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}"
@@ -62,8 +68,13 @@ def parse_float(value):
 def fetch_year(year):
     url = DATA_URL.format(year=year)
     req = urllib.request.Request(url, headers={"User-Agent": "codex-yield-curve-fetcher/1.0"})
-    with urllib.request.urlopen(req, timeout=60) as response:
-        payload = response.read()
+    try:
+        with urllib.request.urlopen(req, timeout=60) as response:
+            payload = response.read()
+    except urllib.error.HTTPError as error:
+        if error.code != 404:
+            raise
+        return fetch_year_csv(year)
     root = ET.fromstring(payload)
     rows = []
     for entry in root.findall("{http://www.w3.org/2005/Atom}entry"):
@@ -81,6 +92,29 @@ def fetch_year(year):
         rates = [parse_float(values.get(field)) for _, field in MATURITIES]
         if any(rate is not None for rate in rates):
             rows.append({"date": day, "rates": rates})
+    return rows
+
+
+def fetch_year_csv(year):
+    url = CSV_DATA_URL.format(year=year)
+    req = urllib.request.Request(url, headers={"User-Agent": "codex-yield-curve-fetcher/1.0"})
+    with urllib.request.urlopen(req, timeout=60) as response:
+        payload = response.read().decode("utf-8-sig")
+    reader = csv.DictReader(payload.splitlines())
+    columns = [
+        f"{label[:-1]} {'Mo' if label.endswith('M') else 'Yr'}"
+        for label, _ in MATURITIES
+    ]
+    if not reader.fieldnames or not {"Date", *columns}.issubset(reader.fieldnames):
+        raise ValueError(f"Unexpected Treasury CSV header: {reader.fieldnames}")
+    rows = []
+    for record in reader:
+        day = datetime.strptime(record["Date"], "%m/%d/%Y").date()
+        if day.year != year:
+            raise ValueError(f"Unexpected Treasury CSV date for {year}: {day}")
+        rates = [parse_float(record[column]) for column in columns]
+        if any(rate is not None for rate in rates):
+            rows.append({"date": day.isoformat(), "rates": rates})
     return rows
 
 
