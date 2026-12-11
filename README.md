@@ -12,7 +12,7 @@ Static GitHub Pages site for an animated US Treasury yield curve history.
 python3 scripts/build_yield_curve_site.py --output-dir public
 ```
 
-The build pulls daily Treasury par yield curve XML data from 1990 through the current year and the PCE price index from FRED, then writes:
+The build pulls daily Treasury par yield curve XML data from 1990 through the current year (falling back to Treasury's CSV feed if the XML feed returns 404) and the PCE price index from FRED, then writes:
 
 - `data/us_treasury_yield_curve_history.csv`
 - `data/us_pce_price_index.csv`
@@ -36,7 +36,7 @@ The source data and normalized CSV histories are not covered by the MIT License.
 
 ## Data
 
-Yield curve data comes from the U.S. Department of the Treasury's [Daily Treasury Par Yield Curve Rates](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve) and XML feed.
+Yield curve data comes from the U.S. Department of the Treasury's [Daily Treasury Par Yield Curve Rates](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve) XML and CSV feeds.
 
 The original Treasury data is a work of the United States Government. Under [17 U.S.C. § 105](https://www.law.cornell.edu/uscode/text/17/105), copyright protection is not available for works of the United States Government. This project does not claim copyright over the original Treasury data and is not affiliated with or endorsed by the U.S. Department of the Treasury.
 
